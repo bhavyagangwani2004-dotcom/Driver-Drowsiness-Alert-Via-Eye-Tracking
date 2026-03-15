@@ -1,0 +1,66 @@
+# Driver Drowsiness Detection System
+
+Real-time driver drowsiness monitoring system using facial landmark detection and Eye Aspect Ratio (EAR) analysis. Designed as a final-year undergraduate project to improve road safety by detecting signs of fatigue before critical distraction occurs.
+
+### 🎯 Project Goal
+Detect prolonged eye closure (drowsiness) in real-time using only a standard webcam, trigger an audible alert, and visualize the drowsiness progression with a time-series graph.
+
+### Core Technologies & Tech Stack
+
+| Layer                  | Technology                          | Purpose / Role in the Project                                                                 |
+|------------------------|-------------------------------------|-----------------------------------------------------------------------------------------------|
+| Programming Language   | Python 3.10+                        | Main development language – scripting, logic, data processing                                 |
+| Computer Vision        | OpenCV (opencv-python)              | Webcam capture, image preprocessing, frame flipping, drawing landmarks & text overlays       |
+| Facial Landmark Detection | MediaPipe Face Landmarker (Tasks API) | Modern, lightweight, high-accuracy face mesh detection (478 landmarks)                       |
+| Numerical Computing    | NumPy                               | Fast vectorized calculations of Euclidean distances and EAR formula                           |
+| Data Visualization     | Matplotlib                          | Post-session time-series visualization of EAR values (before / during / after drowsiness)     |
+| Audio Alert            | afplay (macOS) / playsound (cross-platform fallback) | Custom MP3 alarm playback when drowsiness threshold is exceeded                             |
+| Model Loading          | Direct HTTPS download or local file | Efficient model distribution (MediaPipe ~6–10 MB Face Landmarker bundle)                     |
+
+### Key Technical Highlights
+
+#### 1. Python-centric implementation
+- Entire logic written in clean, modular Python
+- Uses modern Python features (type hints optional, context managers, f-strings)
+- Follows good practices: configuration section at top, helper functions, exception handling
+
+#### 2. Data Engineering aspects
+- **Real-time data pipeline**:
+  - Continuous frame capture → RGB conversion → MediaPipe inference → landmark extraction
+  - Vectorized computation of 6-point EAR per eye using NumPy Euclidean distance
+  - Rolling personalized calibration (5-second average open-eye EAR)
+  - Dynamic thresholding (65% of personal baseline – adaptive to lighting / user differences)
+- **Time-series data collection**:
+  - Timestamped EAR values stored in memory lists during session
+  - Post-session Pandas-like processing (though using pure lists + NumPy) → visualized with Matplotlib
+- **Output artifact generation**:
+  - Automatically saves high-quality PNG plot showing drowsiness episodes
+
+#### 3. Networking / Model Distribution
+- MediaPipe Face Landmarker model (~6–10 MB) loaded either:
+  - Directly from Google Cloud Storage via HTTPS URL (model_asset_path)
+  - Or from local file (recommended for offline/reliable deployment)
+- Demonstrates good practice of separating model binary from source code
+- Enables easy model updates without changing application code
+
+#### 4. Core Drowsiness Detection Logic
+
+```text
+1. Calibration phase (5 s)
+   → Compute average EAR with fully open eyes
+   → Set personal threshold = avg × 0.65
+
+2. Continuous monitoring loop
+   → Capture frame → MediaPipe inference → extract 6 landmarks per eye
+   → Compute EAR = (|p2-p6| + |p3-p5|) / (2 × |p1-p4|)
+   → Compare with threshold
+
+3. Drowsiness decision
+   → If EAR < threshold continuously for ≥ 4 seconds → trigger alarm
+   → Reset timer when eyes open again
+
+4. Post-session analysis
+   → Generate EAR vs. Time plot with:
+      • Blue line = raw EAR values
+      • Red dashed line = drowsiness threshold
+      • Red shaded areas = detected drowsy periods
